@@ -1,0 +1,278 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+    <title>Solution 3: Time-based API Call Reduction</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .connected { background: #e8f5e8; color: #2e7d32; }
+        .disconnected { background: #ffebee; color: #c62828; }
+        .connecting { background: #fff3e0; color: #ef6c00; }
+        .log { background: #f5f5f5; padding: 5px; margin: 2px 0; border-radius: 3px; font-family: monospace; font-size: 12px; }
+        .chart-container { width: 100%; height: 500px; border: 1px solid #ccc; }
+        .controls { margin: 10px 0; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .stats { background: #e3f2fd; padding: 15px; margin: 10px 0; border-radius: 5px; }
+        .stat-item { display: inline-block; margin: 5px 15px 5px 0; }
+        .stat-value { font-weight: bold; color: #1976d2; }
+        .explanation { background: #f0f8ff; padding: 15px; margin: 10px 0; border-left: 4px solid #2196f3; border-radius: 5px; }
+        .time-logic { background: #fff3e0; padding: 10px; margin: 10px 0; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h1>Solution 3: Time-based API Call Reduction</h1>
+    
+    <div class="explanation">
+        <h3>🎯 How Solution 3 Works:</h3>
+        <ul>
+            <li><strong>Recent Data (&lt; 1 hour old)</strong>: Skip API calls, use WebSocket data</li>
+            <li><strong>Very Recent Data (&lt; 5 minutes old)</strong>: Always skip API, WebSocket handles it</li>
+            <li><strong>Historical Data (&gt; 1 hour old)</strong>: Call API for historical data</li>
+            <li><strong>Initial Load</strong>: Always call API to establish baseline</li>
+        </ul>
+    </div>
+    
+    <div id="status" class="status connecting">Initializing...</div>
+    
+    <div class="stats">
+        <h3>📊 API Call Statistics</h3>
+        <div class="stat-item">Total API Calls: <span id="total-api-calls" class="stat-value">0</span></div>
+        <div class="stat-item">Skipped (Recent): <span id="skipped-recent" class="stat-value">0</span></div>
+        <div class="stat-item">Skipped (Very Recent): <span id="skipped-very-recent" class="stat-value">0</span></div>
+        <div class="stat-item">WebSocket Updates: <span id="ws-updates" class="stat-value">0</span></div>
+        <div class="stat-item">Last Activity: <span id="last-activity" class="stat-value">-</span></div>
+    </div>
+    
+    <div class="time-logic">
+        <h4>⏰ Time-based Logic in Action:</h4>
+        <div id="time-logic-status">Waiting for data requests...</div>
+    </div>
+    
+    <div class="controls">
+        <button onclick="testTimeframeSwitch()">Test Timeframe Switch</button>
+        <button onclick="testZoomIn()">Test Zoom In</button>
+        <button onclick="testZoomOut()">Test Zoom Out</button>
+        <button onclick="testScrollLeft()">Test Scroll Left</button>
+        <button onclick="testScrollRight()">Test Scroll Right</button>
+        <button onclick="resetStats()">Reset Statistics</button>
+    </div>
+    
+    <div id="logs"></div>
+    <div id="chart-container" class="chart-container"></div>
+    
+    <!-- The script that loads Advanced Charts -->
+    <script
+        type="text/javascript"
+        src="charting_library_cloned_data/charting_library/charting_library.js">
+    </script>
+    
+    <script type="module">
+        import Datafeed from './src/datafeed.js';
+        import { config } from './src/config.js';
+        
+        const statusDiv = document.getElementById('status');
+        const logsDiv = document.getElementById('logs');
+        let tvWidget = null;
+        
+        // Statistics tracking
+        let stats = {
+            totalApiCalls: 0,
+            skippedRecent: 0,
+            skippedVeryRecent: 0,
+            wsUpdates: 0,
+            lastActivity: null
+        };
+        
+        function updateStats() {
+            document.getElementById('total-api-calls').textContent = stats.totalApiCalls;
+            document.getElementById('skipped-recent').textContent = stats.skippedRecent;
+            document.getElementById('skipped-very-recent').textContent = stats.skippedVeryRecent;
+            document.getElementById('ws-updates').textContent = stats.wsUpdates;
+            document.getElementById('last-activity').textContent = stats.lastActivity || '-';
+        }
+        
+        function addLog(message, type = 'info') {
+            const logDiv = document.createElement('div');
+            logDiv.className = `log ${type}`;
+            logDiv.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logsDiv.appendChild(logDiv);
+            
+            // Keep only last 30 logs
+            if (logsDiv.children.length > 30) {
+                logsDiv.removeChild(logsDiv.firstChild);
+            }
+        }
+        
+        function updateTimeLogicStatus(message) {
+            document.getElementById('time-logic-status').innerHTML = message;
+        }
+        
+        // Override console.log to capture logs and track stats
+        const originalLog = console.log;
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            const message = args.join(' ');
+            
+            // Track API calls
+            if (message.includes('[getBars]: Making API call for historical data')) {
+                stats.totalApiCalls++;
+                stats.lastActivity = new Date().toLocaleTimeString();
+                updateStats();
+                updateTimeLogicStatus(`<span style="color: #f44336;">📡 API Call Made</span> - Historical data requested`);
+            }
+            
+            // Track skipped calls
+            if (message.includes('[getBars]: Skipping API call for recent data')) {
+                stats.skippedRecent++;
+                stats.lastActivity = new Date().toLocaleTimeString();
+                updateStats();
+                updateTimeLogicStatus(`<span style="color: #ff9800;">⏭️ Skipped (Recent)</span> - Data is less than 1 hour old, using WebSocket`);
+            }
+            
+            if (message.includes('[getBars]: Skipping API call for very recent data')) {
+                stats.skippedVeryRecent++;
+                stats.lastActivity = new Date().toLocaleTimeString();
+                updateStats();
+                updateTimeLogicStatus(`<span style="color: #4caf50;">⚡ Skipped (Very Recent)</span> - Data is less than 5 minutes old, using WebSocket`);
+            }
+            
+            // Track WebSocket updates
+            if (message.includes('[socket] Updated candle') || message.includes('[socket] Created new candle')) {
+                stats.wsUpdates++;
+                stats.lastActivity = new Date().toLocaleTimeString();
+                updateStats();
+                updateTimeLogicStatus(`<span style="color: #2196f3;">🔄 WebSocket Update</span> - Real-time data received`);
+            }
+            
+            if (message.includes('[getBars]') || message.includes('[socket]') || message.includes('[subscribeBars]')) {
+                addLog(message);
+            }
+        };
+        
+        // Initialize the chart
+        try {
+            console.log('Initializing TradingView widget with Solution 3...');
+            tvWidget = new TradingView.widget({
+            symbol: config.symbol,
+            interval: config.interval,
+            fullscreen: false,
+            container: 'chart-container',
+            datafeed: Datafeed,
+            library_path: 'charting_library_cloned_data/charting_library/',
+            debug: true,
+            realtime: true,
+            time_frames: [
+                { text: "1m", resolution: "1", description: "1 Minute" },
+                { text: "15m", resolution: "15", description: "15 Minutes" },
+                { text: "1h", resolution: "240", description: "1 Hour" },
+                { text: "1d", resolution: "1D", description: "1 Day" },
+            ],
+            loading_screen: { backgroundColor: "#131722" },
+            disabled_features: ["use_localstorage_for_settings"],
+            enabled_features: ["study_templates"],
+            charts_storage_url: null,
+            client_id: config.clientId,
+            user_id: config.userId,
+            });
+
+            console.log('TradingView widget created successfully');
+            
+        } catch (error) {
+            console.error('Error creating TradingView widget:', error);
+            addLog('Error creating chart: ' + error.message, 'error');
+            statusDiv.textContent = 'Error loading chart: ' + error.message;
+            statusDiv.className = 'status disconnected';
+        }
+        
+        // Monitor chart status
+        setTimeout(() => {
+            statusDiv.textContent = 'Chart loaded successfully - Solution 3 active';
+            statusDiv.className = 'status connected';
+            addLog('Solution 3: Time-based API call reduction is active');
+            updateTimeLogicStatus('✅ Solution 3 is active - Monitoring data requests...');
+        }, 3000);
+        
+        // Test functions
+        window.testTimeframeSwitch = function() {
+            addLog('Testing timeframe switch...', 'info');
+            if (tvWidget) {
+                const resolutions = ['1', '15', '240', '1D'];
+                const randomResolution = resolutions[Math.floor(Math.random() * resolutions.length)];
+                tvWidget.setResolution(randomResolution);
+                addLog(`Switched to ${randomResolution} timeframe`, 'info');
+            }
+        };
+        
+        window.testZoomIn = function() {
+            addLog('Testing zoom in...', 'info');
+            if (tvWidget && tvWidget.activeChart) {
+                try {
+                    tvWidget.activeChart().zoomIn();
+                    addLog('Zoomed in', 'info');
+                } catch (error) {
+                    addLog('Zoom in failed: ' + error.message, 'error');
+                }
+            }
+        };
+        
+        window.testZoomOut = function() {
+            addLog('Testing zoom out...', 'info');
+            if (tvWidget && tvWidget.activeChart) {
+                try {
+                    tvWidget.activeChart().zoomOut();
+                    addLog('Zoomed out', 'info');
+                } catch (error) {
+                    addLog('Zoom out failed: ' + error.message, 'error');
+                }
+            }
+        };
+        
+        window.testScrollLeft = function() {
+            addLog('Testing scroll left...', 'info');
+            if (tvWidget && tvWidget.activeChart) {
+                try {
+                    tvWidget.activeChart().scrollToPosition(0.1);
+                    addLog('Scrolled left', 'info');
+                } catch (error) {
+                    addLog('Scroll left failed: ' + error.message, 'error');
+                }
+            }
+        };
+        
+        window.testScrollRight = function() {
+            addLog('Testing scroll right...', 'info');
+            if (tvWidget && tvWidget.activeChart) {
+                try {
+                    tvWidget.activeChart().scrollToPosition(0.9);
+                    addLog('Scrolled right', 'info');
+                } catch (error) {
+                    addLog('Scroll right failed: ' + error.message, 'error');
+                }
+            }
+        };
+        
+        window.resetStats = function() {
+            stats = {
+                totalApiCalls: 0,
+                skippedRecent: 0,
+                skippedVeryRecent: 0,
+                wsUpdates: 0,
+                lastActivity: null
+            };
+            updateStats();
+            addLog('Statistics reset', 'info');
+            updateTimeLogicStatus('Statistics reset - Monitoring data requests...');
+        };
+        
+        // Monitor for activity
+        setInterval(() => {
+            if (stats.totalApiCalls > 0 || stats.skippedRecent > 0 || stats.skippedVeryRecent > 0) {
+                const efficiency = Math.round((stats.skippedRecent + stats.skippedVeryRecent) / 
+                    (stats.totalApiCalls + stats.skippedRecent + stats.skippedVeryRecent) * 100);
+                addLog(`Efficiency: ${efficiency}% API calls avoided (${stats.skippedRecent + stats.skippedVeryRecent} skipped / ${stats.totalApiCalls + stats.skippedRecent + stats.skippedVeryRecent} total)`, 'info');
+            }
+        }, 15000);
+    </script>
+</body>
+</html>

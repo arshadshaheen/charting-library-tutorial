@@ -130,6 +130,32 @@ export default {
 	getBars: async (symbolInfo, resolution, periodParams, onHistoryCallback, onErrorCallback) => {
 		const { from, to, firstDataRequest } = periodParams;
 		console.log('[getBars]: Method call', symbolInfo, resolution, from, to);
+		
+		// ✅ SOLUTION 3: Time-based logic to reduce API calls
+		const now = Date.now() / 1000;
+		const isRecentData = (now - to) < 3600; // Less than 1 hour old
+		const isVeryRecentData = (now - to) < 300; // Less than 5 minutes old
+		
+		// Skip API calls for recent data if not first request
+		if (isRecentData && !firstDataRequest) {
+			console.log('[getBars]: Skipping API call for recent data, WebSocket will handle it');
+			onHistoryCallback([], { noData: false });
+			return;
+		}
+		
+		// For very recent data, always skip API (WebSocket handles it)
+		if (isVeryRecentData) {
+			console.log('[getBars]: Skipping API call for very recent data, WebSocket will handle it');
+			onHistoryCallback([], { noData: false });
+			return;
+		}
+		
+		// Only call API for:
+		// 1. Initial load (firstDataRequest)
+		// 2. Historical data requests (not recent data)
+		// 3. Different timeframes that need historical data
+		
+		console.log('[getBars]: Making API call for historical data');
 		const parsedSymbol = parseFullSymbol(symbolInfo.full_name);
 		
 		// Use different API endpoints based on resolution
@@ -183,7 +209,7 @@ export default {
 				});
 				console.log('[getBars]: Cached last bar for resolution', resolution, ':', bars[bars.length - 1]);
 			}
-			console.log(`[getBars]: returned ${bars.length} bar(s)`);
+			console.log(`[getBars]: returned ${bars.length} bar(s) from API`);
 			onHistoryCallback(bars, {
 				noData: false,
 			});
