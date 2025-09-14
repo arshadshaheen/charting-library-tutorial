@@ -1,0 +1,259 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+    <title>Test Fixed CoinDesk API</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px; 
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: #f9f9f9;
+        }
+        
+        .result {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+            font-size: 12px;
+        }
+        
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        
+        button { 
+            padding: 10px 20px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            margin: 5px;
+        }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Test Fixed CoinDesk API Integration</h1>
+        <p>Testing the corrected CoinDesk API integration with proper response format handling.</p>
+        
+        <div class="test-section">
+            <h3>🔧 Test Daily Data (Like Your Example)</h3>
+            <button onclick="testDailyData()">Test Daily Data</button>
+            <div id="daily-result" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>📊 Test Data Transformation</h3>
+            <button onclick="testDataTransformation()">Test Data Transformation</button>
+            <div id="transform-result" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>🎯 Test Different Resolutions</h3>
+            <button onclick="testDifferentResolutions()">Test Different Resolutions</button>
+            <div id="resolution-result" class="result"></div>
+        </div>
+    </div>
+    
+    <script>
+        const COINDESK_CONFIG = {
+            baseUrl: 'https://data-api.coindesk.com',
+            apiKey: 'e459128e835fcf1a73fdd58a89bedabf6efcb788838ebc612a613bb5166f8cc1',
+            defaultMarket: 'binance'
+        };
+        
+        async function makeCoinDeskRequest(endpoint, params = {}) {
+            const url = new URL(`${COINDESK_CONFIG.baseUrl}${endpoint}`);
+            
+            const requestParams = {
+                api_key: COINDESK_CONFIG.apiKey,
+                market: COINDESK_CONFIG.defaultMarket,
+                ...params
+            };
+            
+            url.search = new URLSearchParams(requestParams).toString();
+            
+            const options = {
+                method: 'GET',
+                headers: {
+                    'Content-type': 'application/json; charset=UTF-8'
+                }
+            };
+            
+            console.log(`Making request to: ${url.toString()}`);
+            
+            const response = await fetch(url, options);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            return await response.json();
+        }
+        
+        function showResult(elementId, message, type = 'normal') {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `result ${type}`;
+        }
+        
+        async function testDailyData() {
+            showResult('daily-result', 'Testing daily data...');
+            
+            try {
+                const params = {
+                    instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                    limit: 5,
+                    aggregate: 1,
+                    fill: 'true',
+                    apply_mapping: 'true'
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v1/historical/days', params);
+                
+                const result = {
+                    success: true,
+                    endpoint: '/futures/v1/historical/days',
+                    params: params,
+                    response: {
+                        hasData: !!data,
+                        hasDataArray: !!(data && data.Data),
+                        dataLength: data && data.Data ? data.Data.length : 0,
+                        responseKeys: data ? Object.keys(data) : [],
+                        sampleData: data && data.Data && data.Data.length > 0 ? data.Data[0] : null
+                    }
+                };
+                
+                showResult('daily-result', JSON.stringify(result, null, 2), 'success');
+                
+            } catch (error) {
+                showResult('daily-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testDataTransformation() {
+            showResult('transform-result', 'Testing data transformation...');
+            
+            try {
+                const params = {
+                    instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                    limit: 3,
+                    aggregate: 1,
+                    fill: 'true',
+                    apply_mapping: 'true'
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v1/historical/days', params);
+                
+                if (!data || !data.Data || data.Data.length === 0) {
+                    throw new Error('No data received');
+                }
+                
+                // Transform data like the datafeed does
+                const transformedBars = data.Data.map(item => {
+                    const timestamp = item.TIMESTAMP || Math.floor(new Date(item.ID || item.TIME).getTime() / 1000);
+                    return {
+                        time: timestamp,
+                        open: parseFloat(item.OPEN || item.OHLC?.open),
+                        high: parseFloat(item.HIGH || item.OHLC?.high),
+                        low: parseFloat(item.LOW || item.OHLC?.low),
+                        close: parseFloat(item.CLOSE || item.OHLC?.close),
+                        volume: parseFloat(item.VOLUME || item.VOLUME_DATA?.volume) || 0
+                    };
+                });
+                
+                const result = {
+                    success: true,
+                    originalDataCount: data.Data.length,
+                    transformedDataCount: transformedBars.length,
+                    originalSample: data.Data[0],
+                    transformedSample: transformedBars[0],
+                    allTransformedBars: transformedBars
+                };
+                
+                showResult('transform-result', JSON.stringify(result, null, 2), 'success');
+                
+            } catch (error) {
+                showResult('transform-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testDifferentResolutions() {
+            showResult('resolution-result', 'Testing different resolutions...');
+            
+            const testCases = [
+                { resolution: '1D', endpoint: '/futures/v1/historical/days', aggregate: 1 },
+                { resolution: '1W', endpoint: '/futures/v1/historical/days', aggregate: 7 },
+                { resolution: '1M', endpoint: '/futures/v1/historical/days', aggregate: 30 },
+                { resolution: '60', endpoint: '/futures/v1/historical/hours', aggregate: 1 },
+                { resolution: '240', endpoint: '/futures/v1/historical/hours', aggregate: 4 },
+                { resolution: '15', endpoint: '/futures/v1/historical/minutes', aggregate: 15 }
+            ];
+            
+            const results = {};
+            
+            for (const testCase of testCases) {
+                try {
+                    const params = {
+                        instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                        limit: 3,
+                        aggregate: testCase.aggregate,
+                        fill: 'true',
+                        apply_mapping: 'true'
+                    };
+                    
+                    const data = await makeCoinDeskRequest(testCase.endpoint, params);
+                    
+                    results[testCase.resolution] = {
+                        success: true,
+                        endpoint: testCase.endpoint,
+                        aggregate: testCase.aggregate,
+                        dataCount: data && data.Data ? data.Data.length : 0,
+                        hasData: !!(data && data.Data && data.Data.length > 0)
+                    };
+                    
+                    // Add small delay between requests
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                    
+                } catch (error) {
+                    results[testCase.resolution] = {
+                        success: false,
+                        endpoint: testCase.endpoint,
+                        aggregate: testCase.aggregate,
+                        error: error.message
+                    };
+                }
+            }
+            
+            showResult('resolution-result', JSON.stringify(results, null, 2), 'success');
+        }
+        
+        // Auto-run first test on page load
+        window.addEventListener('load', () => {
+            setTimeout(testDailyData, 500);
+        });
+    </script>
+</body>
+</html>

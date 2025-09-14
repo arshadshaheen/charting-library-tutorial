@@ -1,0 +1,343 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+    <title>CoinDesk API Test</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px; 
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: #f9f9f9;
+        }
+        
+        .test-section h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        
+        button { 
+            padding: 10px 20px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            margin: 5px;
+        }
+        button:hover { background: #0056b3; }
+        button:disabled { background: #6c757d; cursor: not-allowed; }
+        
+        .result {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        
+        .loading {
+            color: #007bff;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>CoinDesk API Test</h1>
+        <p>This page tests the CoinDesk API directly to diagnose connection issues.</p>
+        
+        <div class="test-section">
+            <h3>🔑 API Configuration Test</h3>
+            <button onclick="testApiConfig()">Test API Configuration</button>
+            <div id="config-result" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>📊 Basic API Request Test</h3>
+            <button onclick="testBasicRequest()">Test Basic Request</button>
+            <div id="basic-result" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>📈 Historical Data Test</h3>
+            <button onclick="testHistoricalData()">Test Historical Data</button>
+            <div id="historical-result" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>🔄 Different Instruments Test</h3>
+            <button onclick="testDifferentInstruments()">Test Different Instruments</button>
+            <div id="instruments-result" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>⏰ Date Range Test</h3>
+            <button onclick="testDateRanges()">Test Different Date Ranges</button>
+            <div id="dates-result" class="result"></div>
+        </div>
+    </div>
+    
+    <script>
+        const COINDESK_CONFIG = {
+            baseUrl: 'https://data-api.coindesk.com',
+            apiKey: 'e459128e835fcf1a73fdd58a89bedabf6efcb788838ebc612a613bb5166f8cc1',
+            defaultMarket: 'binance'
+        };
+        
+        const COINDESK_INSTRUMENTS = {
+            'BTC-USDT': 'BTC-USDT-VANILLA-PERPETUAL',
+            'ETH-USDT': 'ETH-USDT-VANILLA-PERPETUAL',
+            'BNB-USDT': 'BNB-USDT-VANILLA-PERPETUAL'
+        };
+        
+        async function makeCoinDeskRequest(endpoint, params = {}) {
+            const url = new URL(`${COINDESK_CONFIG.baseUrl}${endpoint}`);
+            
+            const requestParams = {
+                api_key: COINDESK_CONFIG.apiKey,
+                market: COINDESK_CONFIG.defaultMarket,
+                ...params
+            };
+            
+            url.search = new URLSearchParams(requestParams).toString();
+            
+            const options = {
+                method: 'GET',
+                headers: {
+                    'Content-type': 'application/json; charset=UTF-8'
+                }
+            };
+            
+            console.log(`Making request to: ${url.toString()}`);
+            
+            const response = await fetch(url, options);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            return await response.json();
+        }
+        
+        function showResult(elementId, message, type = 'normal') {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `result ${type}`;
+        }
+        
+        function showLoading(elementId) {
+            showResult(elementId, 'Loading...', 'loading');
+        }
+        
+        async function testApiConfig() {
+            showLoading('config-result');
+            
+            try {
+                const config = {
+                    baseUrl: COINDESK_CONFIG.baseUrl,
+                    apiKey: COINDESK_CONFIG.apiKey.substring(0, 10) + '...',
+                    defaultMarket: COINDESK_CONFIG.defaultMarket,
+                    availableInstruments: Object.keys(COINDESK_INSTRUMENTS).length
+                };
+                
+                showResult('config-result', JSON.stringify(config, null, 2), 'success');
+            } catch (error) {
+                showResult('config-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testBasicRequest() {
+            showLoading('basic-result');
+            
+            try {
+                // Test with minimal parameters
+                const params = {
+                    instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                    limit: 1
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v1/historical/minutes', params);
+                
+                if (data && data.data && data.data.length > 0) {
+                    const result = {
+                        success: true,
+                        dataCount: data.data.length,
+                        sampleData: data.data[0],
+                        requestUrl: `${COINDESK_CONFIG.baseUrl}/futures/v1/historical/minutes`
+                    };
+                    showResult('basic-result', JSON.stringify(result, null, 2), 'success');
+                } else {
+                    showResult('basic-result', 'No data received from API', 'error');
+                }
+                
+            } catch (error) {
+                showResult('basic-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testHistoricalData() {
+            showLoading('historical-result');
+            
+            try {
+                const params = {
+                    instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                    groups: 'ID,MAPPING,OHLC,TRADE,VOLUME',
+                    limit: 10,
+                    aggregate: 15,
+                    fill: 'true',
+                    apply_mapping: 'true'
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v1/historical/minutes', params);
+                
+                if (data && data.data && data.data.length > 0) {
+                    const result = {
+                        success: true,
+                        dataCount: data.data.length,
+                        firstBar: data.data[0],
+                        lastBar: data.data[data.data.length - 1],
+                        transformedData: data.data.map(item => ({
+                            time: new Date(item.ID).toISOString(),
+                            open: parseFloat(item.OHLC.open),
+                            high: parseFloat(item.OHLC.high),
+                            low: parseFloat(item.OHLC.low),
+                            close: parseFloat(item.OHLC.close),
+                            volume: parseFloat(item.VOLUME.volume) || 0
+                        }))
+                    };
+                    showResult('historical-result', JSON.stringify(result, null, 2), 'success');
+                } else {
+                    showResult('historical-result', 'No historical data received', 'error');
+                }
+                
+            } catch (error) {
+                showResult('historical-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testDifferentInstruments() {
+            showLoading('instruments-result');
+            
+            try {
+                const results = {};
+                
+                for (const [symbol, instrument] of Object.entries(COINDESK_INSTRUMENTS)) {
+                    try {
+                        const params = {
+                            instrument: instrument,
+                            limit: 1
+                        };
+                        
+                        const data = await makeCoinDeskRequest('/futures/v1/historical/minutes', params);
+                        
+                        if (data && data.data && data.data.length > 0) {
+                            results[symbol] = {
+                                success: true,
+                                instrument: instrument,
+                                latestPrice: parseFloat(data.data[0].OHLC.close),
+                                timestamp: data.data[0].ID
+                            };
+                        } else {
+                            results[symbol] = { success: false, error: 'No data' };
+                        }
+                        
+                        // Add small delay between requests
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                        
+                    } catch (error) {
+                        results[symbol] = { success: false, error: error.message };
+                    }
+                }
+                
+                showResult('instruments-result', JSON.stringify(results, null, 2), 'success');
+                
+            } catch (error) {
+                showResult('instruments-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testDateRanges() {
+            showLoading('dates-result');
+            
+            try {
+                const now = new Date();
+                const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+                const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+                
+                const dateTests = [
+                    { name: 'No date range', params: { instrument: 'BTC-USDT-VANILLA-PERPETUAL', limit: 5 } },
+                    { name: 'Last 24 hours', params: { 
+                        instrument: 'BTC-USDT-VANILLA-PERPETUAL', 
+                        limit: 10,
+                        start: oneDayAgo.toISOString(),
+                        end: now.toISOString()
+                    }},
+                    { name: 'Last week', params: { 
+                        instrument: 'BTC-USDT-VANILLA-PERPETUAL', 
+                        limit: 20,
+                        start: oneWeekAgo.toISOString(),
+                        end: now.toISOString()
+                    }}
+                ];
+                
+                const results = {};
+                
+                for (const test of dateTests) {
+                    try {
+                        const data = await makeCoinDeskRequest('/futures/v1/historical/minutes', test.params);
+                        
+                        if (data && data.data && data.data.length > 0) {
+                            results[test.name] = {
+                                success: true,
+                                dataCount: data.data.length,
+                                firstTimestamp: data.data[0].ID,
+                                lastTimestamp: data.data[data.data.length - 1].ID
+                            };
+                        } else {
+                            results[test.name] = { success: false, error: 'No data' };
+                        }
+                        
+                        // Add small delay between requests
+                        await new Promise(resolve => setTimeout(resolve, 200));
+                        
+                    } catch (error) {
+                        results[test.name] = { success: false, error: error.message };
+                    }
+                }
+                
+                showResult('dates-result', JSON.stringify(results, null, 2), 'success');
+                
+            } catch (error) {
+                showResult('dates-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Auto-run basic test on page load
+        window.addEventListener('load', () => {
+            setTimeout(testApiConfig, 500);
+        });
+    </script>
+</body>
+</html>

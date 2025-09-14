@@ -1,0 +1,241 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+    <title>Simple CoinDesk Chart Test</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px; 
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .chart-container {
+            height: 600px;
+            margin: 20px 0;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            position: relative;
+        }
+        
+        .logs-container {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        
+        .log-entry {
+            margin: 2px 0;
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+        
+        .log-info { background: #e3f2fd; color: #1976d2; }
+        .log-success { background: #e8f5e8; color: #2e7d32; }
+        .log-warning { background: #fff3e0; color: #f57c00; }
+        .log-error { background: #ffebee; color: #c62828; }
+        
+        button { 
+            padding: 10px 20px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            margin: 5px;
+        }
+        button:hover { background: #0056b3; }
+        
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 Simple CoinDesk Chart Test</h1>
+        
+        <div class="status" id="status">
+            Loading TradingView library and CoinDesk datafeed...
+        </div>
+        
+        <div>
+            <button onclick="initializeChart()">Initialize Chart</button>
+            <button onclick="clearLogs()">Clear Logs</button>
+        </div>
+        
+        <div class="chart-container" id="chart-container">
+            <div style="text-align: center; padding: 50px; color: #6c757d;">
+                <h3>Chart will appear here</h3>
+                <p>Click "Initialize Chart" to load the CoinDesk chart</p>
+            </div>
+        </div>
+        
+        <div class="logs-container" id="logs-container">
+            <div class="log-entry log-info">Ready to test CoinDesk chart...</div>
+        </div>
+    </div>
+    
+    <!-- The script that loads Advanced Charts -->
+    <script
+        type="text/javascript"
+        src="charting_library_cloned_data/charting_library/charting_library.js">
+    </script>
+    
+    <script type="module">
+        import DatafeedImplementation from './src/coindesk-datafeed.js';
+        
+        // Make DatafeedImplementation available globally
+        window.DatafeedImplementation = DatafeedImplementation;
+        
+        // Update status when loaded
+        document.getElementById('status').textContent = 'Libraries loaded successfully! Ready to initialize chart.';
+        document.getElementById('status').style.background = '#e8f5e8';
+        document.getElementById('status').style.color = '#2e7d32';
+        
+        addLog('✅ TradingView library loaded', 'success');
+        addLog('✅ CoinDesk datafeed loaded', 'success');
+        addLog('Ready to initialize chart', 'info');
+    </script>
+    
+    <script>
+        let tvWidget = null;
+        
+        function addLog(message, type = 'info') {
+            const logsContainer = document.getElementById('logs-container');
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry log-${type}`;
+            logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logsContainer.appendChild(logEntry);
+            logsContainer.scrollTop = logsContainer.scrollHeight;
+            
+            // Keep only last 50 logs
+            while (logsContainer.children.length > 50) {
+                logsContainer.removeChild(logsContainer.firstChild);
+            }
+        }
+        
+        function clearLogs() {
+            document.getElementById('logs-container').innerHTML = '<div class="log-entry log-info">Logs cleared...</div>';
+        }
+        
+        function initializeChart() {
+            addLog('Initializing CoinDesk chart...', 'info');
+            
+            // Check if TradingView is loaded
+            if (typeof TradingView === 'undefined') {
+                addLog('❌ TradingView library not loaded', 'error');
+                return;
+            }
+            
+            // Check if DatafeedImplementation is available
+            if (typeof window.DatafeedImplementation === 'undefined') {
+                addLog('❌ DatafeedImplementation not loaded', 'error');
+                return;
+            }
+            
+            if (tvWidget) {
+                tvWidget.remove();
+                addLog('Removed existing chart', 'info');
+            }
+            
+            try {
+                addLog('Creating TradingView widget...', 'info');
+                
+                tvWidget = new TradingView.widget({
+                    container_id: 'chart-container',
+                    library_path: 'charting_library_cloned_data/charting_library/',
+                    locale: 'en',
+                    disabled_features: [
+                        'use_localstorage_for_settings',
+                        'volume_force_overlay',
+                        'create_volume_indicator_by_default',
+                        'study_templates'
+                    ],
+                    enabled_features: [
+                        'side_toolbar_in_fullscreen_mode',
+                        'header_in_fullscreen_mode'
+                    ],
+                    charts_storage_url: 'https://saveload.tradingview.com',
+                    charts_storage_api_version: '1.1',
+                    client_id: 'coindesk_simple_test',
+                    user_id: 'test_user',
+                    fullscreen: false,
+                    autosize: true,
+                    studies_overrides: {},
+                    overrides: {
+                        'mainSeriesProperties.style': 1,
+                        'mainSeriesProperties.candleStyle.upColor': '#26a69a',
+                        'mainSeriesProperties.candleStyle.downColor': '#ef5350',
+                        'mainSeriesProperties.candleStyle.borderUpColor': '#26a69a',
+                        'mainSeriesProperties.candleStyle.borderDownColor': '#ef5350',
+                        'mainSeriesProperties.candleStyle.wickUpColor': '#26a69a',
+                        'mainSeriesProperties.candleStyle.wickDownColor': '#ef5350'
+                    },
+                    theme: 'light',
+                    toolbar_bg: '#f1f3f6',
+                    datafeed: window.DatafeedImplementation
+                });
+                
+                addLog('✅ Chart widget created successfully', 'success');
+                
+                // Monitor chart loading
+                setTimeout(() => {
+                    addLog('Chart should be loading data now...', 'info');
+                    addLog('Check the console for detailed API call logs', 'info');
+                }, 2000);
+                
+            } catch (error) {
+                addLog(`❌ Chart creation failed: ${error.message}`, 'error');
+                console.error('Chart creation error:', error);
+            }
+        }
+        
+        // Override console methods to capture logs
+        const originalLog = console.log;
+        const originalWarn = console.warn;
+        const originalError = console.error;
+        
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            const message = args.join(' ');
+            if (message.includes('[CoinDesk]')) {
+                addLog(message, 'info');
+            }
+        };
+        
+        console.warn = function(...args) {
+            originalWarn.apply(console, args);
+            const message = args.join(' ');
+            if (message.includes('[CoinDesk]')) {
+                addLog(message, 'warning');
+            }
+        };
+        
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            const message = args.join(' ');
+            if (message.includes('[CoinDesk]')) {
+                addLog(message, 'error');
+            }
+        };
+    </script>
+</body>
+</html>

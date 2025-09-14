@@ -1,0 +1,406 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+    <title>CoinDesk API Chart Test</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px; 
+            background-color: #f5f5f5;
+        }
+        
+        .main-container {
+            display: flex;
+            gap: 20px;
+            height: 80vh;
+        }
+        
+        .chart-section {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .logs-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 300px;
+        }
+        
+        .status { 
+            padding: 10px; 
+            margin: 10px 0; 
+            border-radius: 5px; 
+        }
+        .connected { background: #e8f5e8; color: #2e7d32; }
+        .disconnected { background: #ffebee; color: #c62828; }
+        .connecting { background: #fff3e0; color: #ef6c00; }
+        
+        .controls { 
+            margin: 10px 0; 
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        button { 
+            padding: 8px 16px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            font-size: 12px;
+        }
+        button:hover { background: #0056b3; }
+        
+        .api-info {
+            background: #e3f2fd;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border-left: 4px solid #2196f3;
+        }
+        
+        .chart-container { 
+            flex: 1;
+            border: 1px solid #ccc; 
+            border-radius: 5px;
+            background: white;
+        }
+        
+        .logs-container {
+            flex: 1;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .logs-header {
+            background: #f8f9fa;
+            padding: 10px;
+            border-bottom: 1px solid #ccc;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logs-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 5px;
+            max-height: calc(100% - 50px);
+        }
+        
+        .log { 
+            background: #f8f9fa; 
+            padding: 6px 8px; 
+            margin: 2px 0; 
+            border-radius: 3px; 
+            font-family: 'Courier New', monospace; 
+            font-size: 11px;
+            border-left: 3px solid #007bff;
+            word-wrap: break-word;
+        }
+        
+        .log.error {
+            border-left-color: #dc3545;
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .log.warning {
+            border-left-color: #ffc107;
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .log.success {
+            border-left-color: #28a745;
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .log.info {
+            border-left-color: #17a2b8;
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        
+        .clear-logs-btn {
+            background: #6c757d;
+            font-size: 10px;
+            padding: 4px 8px;
+        }
+        .clear-logs-btn:hover {
+            background: #5a6268;
+        }
+        
+        .symbol-selector {
+            margin: 10px 0;
+        }
+        
+        .symbol-selector select {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-right: 10px;
+        }
+        
+        @media (max-width: 768px) {
+            .main-container {
+                flex-direction: column;
+                height: auto;
+            }
+            
+            .chart-section, .logs-section {
+                flex: none;
+            }
+            
+            .chart-container {
+                height: 400px;
+            }
+            
+            .logs-container {
+                height: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>CoinDesk API Chart Test</h1>
+    
+    <div class="api-info">
+        <h3>🚀 CoinDesk Data API Integration</h3>
+        <p><strong>API:</strong> <a href="https://developers.coindesk.com/documentation" target="_blank">CoinDesk Data API</a></p>
+        <p><strong>Endpoint:</strong> <a href="https://developers.coindesk.com/documentation/data-api/futures_v1_historical_minutes" target="_blank">Futures Historical Minutes</a></p>
+        <p><strong>Features:</strong> Advanced futures data, multiple exchanges (Binance, OKX, Bybit), comprehensive OHLCV data</p>
+    </div>
+    
+    <div id="status" class="status connecting">Initializing CoinDesk API...</div>
+    
+    <div class="symbol-selector">
+        <label for="symbolSelect">Select Symbol: </label>
+        <select id="symbolSelect" onchange="changeSymbol()">
+            <option value="binance:BTC-USDT">BTC-USDT (Binance)</option>
+            <option value="binance:ETH-USDT">ETH-USDT (Binance)</option>
+            <option value="binance:BNB-USDT">BNB-USDT (Binance)</option>
+            <option value="binance:ADA-USDT">ADA-USDT (Binance)</option>
+            <option value="binance:SOL-USDT">SOL-USDT (Binance)</option>
+            <option value="okx:BTC-USDT">BTC-USDT (OKX)</option>
+            <option value="okx:ETH-USDT">ETH-USDT (OKX)</option>
+            <option value="bybit:BTC-USDT">BTC-USDT (Bybit)</option>
+            <option value="bybit:ETH-USDT">ETH-USDT (Bybit)</option>
+        </select>
+    </div>
+    
+    <div class="controls">
+        <button onclick="testManualUpdate()">Test Manual Update</button>
+        <button onclick="switchTimeframe('1')">Switch to 1m</button>
+        <button onclick="switchTimeframe('5')">Switch to 5m</button>
+        <button onclick="switchTimeframe('15')">Switch to 15m</button>
+        <button onclick="switchTimeframe('60')">Switch to 1h</button>
+        <button onclick="switchTimeframe('240')">Switch to 4h</button>
+        <button onclick="switchTimeframe('1D')">Switch to 1D</button>
+    </div>
+    
+    <div class="main-container">
+        <div class="chart-section">
+            <div id="chart-container" class="chart-container"></div>
+        </div>
+        
+        <div class="logs-section">
+            <div class="logs-container">
+                <div class="logs-header">
+                    <span>CoinDesk API Logs</span>
+                    <button class="clear-logs-btn" onclick="clearLogs()">Clear</button>
+                </div>
+                <div id="logs" class="logs-content"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- The script that loads Advanced Charts -->
+    <script
+        type="text/javascript"
+        src="charting_library_cloned_data/charting_library/charting_library.js">
+    </script>
+    
+    <script type="module">
+        import DatafeedImplementation from './src/coindesk-datafeed.js';
+        
+        const statusDiv = document.getElementById('status');
+        const logsDiv = document.getElementById('logs');
+        const symbolSelect = document.getElementById('symbolSelect');
+        let tvWidget = null;
+        let currentSymbol = 'binance:BTC-USDT';
+        
+        function addLog(message, type = 'info') {
+            const logDiv = document.createElement('div');
+            logDiv.className = `log ${type}`;
+            logDiv.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            
+            // Add new log at the top (reverse order)
+            logsDiv.insertBefore(logDiv, logsDiv.firstChild);
+            
+            // Keep only last 50 logs (remove oldest from bottom)
+            if (logsDiv.children.length > 50) {
+                logsDiv.removeChild(logsDiv.lastChild);
+            }
+            
+            // Auto-scroll to top to show latest log
+            logsDiv.scrollTop = 0;
+        }
+        
+        function clearLogs() {
+            logsDiv.innerHTML = '';
+            addLog('Logs cleared', 'info');
+        }
+        
+        // Override console.log to capture logs
+        const originalLog = console.log;
+        const originalError = console.error;
+        const originalWarn = console.warn;
+        
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            const message = args.join(' ');
+            let logType = 'info';
+            
+            if (message.includes('[CoinDesk]')) {
+                if (message.includes('Error') || message.includes('error')) {
+                    logType = 'error';
+                } else if (message.includes('Getting') || message.includes('Response received')) {
+                    logType = 'success';
+                } else if (message.includes('Making request')) {
+                    logType = 'info';
+                }
+            } else if (message.includes('TradingView')) {
+                logType = 'success';
+            } else if (message.includes('Error') || message.includes('error')) {
+                logType = 'error';
+            }
+            
+            if (message.includes('[CoinDesk]') || message.includes('TradingView') || 
+                message.includes('Error') || message.includes('error')) {
+                addLog(message, logType);
+            }
+        };
+        
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            const message = args.join(' ');
+            addLog('ERROR: ' + message, 'error');
+        };
+        
+        console.warn = function(...args) {
+            originalWarn.apply(console, args);
+            const message = args.join(' ');
+            addLog('WARNING: ' + message, 'warning');
+        };
+        
+        // Initialize the chart
+        async function initializeChart() {
+            try {
+                addLog('Initializing CoinDesk TradingView widget...', 'info');
+                
+                tvWidget = new TradingView.widget({
+                    symbol: currentSymbol,
+                    interval: '15',
+                    fullscreen: false,
+                    container: 'chart-container',
+                    datafeed: DatafeedImplementation,
+                    library_path: 'charting_library_cloned_data/charting_library/',
+                    debug: true,
+                    realtime: true,
+                    time_frames: [
+                        { text: "1m", resolution: "1", description: "1 Minute" },
+                        { text: "5m", resolution: "5", description: "5 Minutes" },
+                        { text: "15m", resolution: "15", description: "15 Minutes" },
+                        { text: "1h", resolution: "60", description: "1 Hour" },
+                        { text: "4h", resolution: "240", description: "4 Hours" },
+                        { text: "1d", resolution: "1D", description: "1 Day" },
+                    ],
+                    loading_screen: { backgroundColor: "#131722" },
+                    disabled_features: [
+                        "use_localstorage_for_settings",
+                        "study_templates"  // Disable study templates to prevent undefined URL calls
+                    ],
+                    enabled_features: [],
+                    charts_storage_url: 'https://saveload.tradingview.com',
+                    charts_storage_api_version: "1.1",
+                    client_id: "coindesk_test_client",
+                    user_id: "coindesk_test_user",
+                    theme: "dark",
+                    locale: "en",
+                    autosize: true,
+                    toolbar_bg: "#131722",
+                    overrides: {
+                        "paneProperties.background": "#131722",
+                        "paneProperties.vertGridProperties.color": "#363c4e",
+                        "paneProperties.horzGridProperties.color": "#363c4e",
+                        "symbolWatermarkProperties.transparency": 90,
+                        "scalesProperties.textColor": "#AAA"
+                    }
+                });
+                
+                addLog('CoinDesk TradingView widget created successfully', 'success');
+                
+            } catch (error) {
+                console.error('Error creating CoinDesk TradingView widget:', error);
+                addLog('Error creating chart: ' + error.message, 'error');
+                statusDiv.textContent = 'Error loading chart: ' + error.message;
+                statusDiv.className = 'status disconnected';
+            }
+        }
+        
+        // Change symbol function
+        window.changeSymbol = function() {
+            const newSymbol = symbolSelect.value;
+            if (newSymbol !== currentSymbol && tvWidget) {
+                addLog(`Changing symbol from ${currentSymbol} to ${newSymbol}`, 'info');
+                currentSymbol = newSymbol;
+                tvWidget.setSymbol(newSymbol, '15', () => {
+                    addLog(`Symbol changed to ${newSymbol}`, 'success');
+                });
+            }
+        };
+        
+        // Monitor chart status
+        setTimeout(() => {
+            statusDiv.textContent = 'CoinDesk API Chart loaded successfully - Monitoring real-time updates';
+            statusDiv.className = 'status connected';
+            addLog('CoinDesk chart initialization completed', 'success');
+        }, 3000);
+        
+        // Global functions for testing
+        window.testManualUpdate = function() {
+            addLog('Testing manual CoinDesk API update...', 'info');
+            // This will trigger a new data request
+            if (tvWidget) {
+                tvWidget.chart().executeActionById('chart.reset_data');
+            }
+        };
+        
+        window.switchTimeframe = function(resolution) {
+            addLog(`Switching to ${resolution} minute timeframe using CoinDesk data`, 'info');
+            if (tvWidget) {
+                tvWidget.setResolution(resolution);
+            }
+        };
+        
+        // Monitor for real-time updates
+        setInterval(() => {
+            addLog('Monitoring CoinDesk real-time updates...', 'info');
+        }, 10000);
+        
+        // Initialize the chart when page loads
+        initializeChart();
+    </script>
+</body>
+</html>

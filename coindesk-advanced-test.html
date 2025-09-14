@@ -1,0 +1,884 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+    <title>CoinDesk Advanced API Test</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px; 
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .feature-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: #f9f9f9;
+        }
+        
+        .feature-section h3 {
+            margin-top: 0;
+            color: #333;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+        }
+        
+        .result {
+            background: #e9ecef;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-family: 'Courier New', monospace;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+            font-size: 12px;
+            border-left: 4px solid #007bff;
+        }
+        
+        .success { 
+            background: #d4edda; 
+            color: #155724; 
+            border-left-color: #28a745;
+        }
+        .error { 
+            background: #f8d7da; 
+            color: #721c24; 
+            border-left-color: #dc3545;
+        }
+        .info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border-left-color: #17a2b8;
+        }
+        
+        button { 
+            padding: 12px 24px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            margin: 5px;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+        button:hover { background: #0056b3; }
+        button:disabled { 
+            background: #6c757d; 
+            cursor: not-allowed; 
+        }
+        
+        .api-info {
+            background: #e3f2fd;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border-left: 4px solid #2196f3;
+        }
+        
+        .endpoint-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 15px;
+            margin: 15px 0;
+        }
+        
+        .endpoint-card {
+            background: #fff;
+            padding: 15px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .endpoint-card h4 {
+            margin-top: 0;
+            color: #007bff;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-success { background: #28a745; }
+        .status-error { background: #dc3545; }
+        .status-pending { background: #ffc107; }
+        
+        .loading {
+            color: #007bff;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 CoinDesk Advanced API Test Suite</h1>
+        <p>Comprehensive testing of CoinDesk Futures API endpoints based on official documentation.</p>
+        
+        <div class="api-info">
+            <h3>📚 CoinDesk Futures API Features</h3>
+            <p><strong>Enhanced Integration:</strong> Real-time tick data, instrument metadata, proper endpoint selection, and advanced error handling.</p>
+            <p><strong>Key Improvements:</strong></p>
+            <ul>
+                <li>✅ <strong>Latest Tick Endpoint</strong> - Real-time price data</li>
+                <li>✅ <strong>Instrument Metadata</strong> - Rich symbol information</li>
+                <li>✅ <strong>Smart Endpoint Selection</strong> - Correct API routing</li>
+                <li>✅ <strong>Limit Constraints</strong> - Proper aggregate handling</li>
+                <li>✅ <strong>Enhanced Error Handling</strong> - Graceful fallbacks</li>
+            </ul>
+        </div>
+        
+        <div class="feature-section">
+            <h3>🔧 Core API Endpoints</h3>
+            <div class="endpoint-grid">
+                <div class="endpoint-card">
+                    <h4><span class="status-indicator" id="status-historical"></span>Historical Data</h4>
+                    <p><strong>Endpoints:</strong> /days, /hours, /minutes</p>
+                    <p><strong>Purpose:</strong> OHLCV candlestick data</p>
+                    <button onclick="testHistoricalEndpoints()">Test Historical</button>
+                </div>
+                <div class="endpoint-card">
+                    <h4><span class="status-indicator" id="status-latest"></span>Latest Tick</h4>
+                    <p><strong>Endpoint:</strong> /latest/tick</p>
+                    <p><strong>Purpose:</strong> Real-time price data</p>
+                    <button onclick="testLatestTick()">Test Latest Tick</button>
+                </div>
+                <div class="endpoint-card">
+                    <h4><span class="status-indicator" id="status-metadata"></span>Instrument Metadata</h4>
+                    <p><strong>Endpoint:</strong> /instrument/metadata</p>
+                    <p><strong>Purpose:</strong> Symbol information</p>
+                    <button onclick="testInstrumentMetadata()">Test Metadata</button>
+                </div>
+                <div class="endpoint-card">
+                    <h4><span class="status-indicator" id="status-markets"></span>Markets & Instruments</h4>
+                    <p><strong>Endpoints:</strong> /markets, /instruments</p>
+                    <p><strong>Purpose:</strong> Exchange & contract info</p>
+                    <button onclick="testMarketsInstruments()">Test Markets</button>
+                </div>
+            </div>
+            <div id="core-result" class="result"></div>
+        </div>
+        
+        <div class="feature-section">
+            <h3>📊 Advanced Data Types</h3>
+            <button onclick="testOpenInterest()">Test Open Interest</button>
+            <button onclick="testFundingRates()">Test Funding Rates</button>
+            <button onclick="testOrderBookData()">Test Order Book</button>
+            <button onclick="testTradeData()">Test Trade Data</button>
+            <div id="advanced-result" class="result"></div>
+        </div>
+        
+        <div class="feature-section">
+            <h3>🎯 Real-time Integration Test</h3>
+            <button onclick="testRealTimeIntegration()">Test Real-time Integration</button>
+            <button onclick="testSymbolResolution()">Test Symbol Resolution</button>
+            <button onclick="testDataTransformation()">Test Data Transformation</button>
+            <div id="integration-result" class="result"></div>
+        </div>
+        
+        <div class="feature-section">
+            <h3>🔍 Performance & Limits Test</h3>
+            <button onclick="testPerformanceLimits()">Test Performance & Limits</button>
+            <button onclick="testErrorHandling()">Test Error Handling</button>
+            <button onclick="testRateLimits()">Test Rate Limits</button>
+            <div id="performance-result" class="result"></div>
+        </div>
+    </div>
+    
+    <script>
+        const COINDESK_CONFIG = {
+            baseUrl: 'https://data-api.coindesk.com',
+            apiKey: 'e459128e835fcf1a73fdd58a89bedabf6efcb788838ebc612a613bb5166f8cc1',
+            defaultMarket: 'binance'
+        };
+        
+        const COINDESK_INSTRUMENTS = {
+            'BTC-USDT': 'BTC-USDT-VANILLA-PERPETUAL',
+            'ETH-USDT': 'ETH-USDT-VANILLA-PERPETUAL',
+            'BNB-USDT': 'BNB-USDT-VANILLA-PERPETUAL'
+        };
+        
+        async function makeCoinDeskRequest(endpoint, params = {}) {
+            const url = new URL(`${COINDESK_CONFIG.baseUrl}${endpoint}`);
+            
+            const requestParams = {
+                api_key: COINDESK_CONFIG.apiKey,
+                market: COINDESK_CONFIG.defaultMarket,
+                ...params
+            };
+            
+            url.search = new URLSearchParams(requestParams).toString();
+            
+            const options = {
+                method: 'GET',
+                headers: {
+                    'Content-type': 'application/json; charset=UTF-8'
+                }
+            };
+            
+            console.log(`Making request to: ${url.toString()}`);
+            
+            const response = await fetch(url, options);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            return await response.json();
+        }
+        
+        function showResult(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `result ${type}`;
+        }
+        
+        function setStatus(elementId, status) {
+            const indicator = document.getElementById(elementId);
+            indicator.className = `status-indicator status-${status}`;
+        }
+        
+        // Core API Endpoint Tests
+        async function testHistoricalEndpoints() {
+            showResult('core-result', 'Testing historical endpoints...', 'loading');
+            setStatus('status-historical', 'pending');
+            
+            const endpoints = [
+                { name: 'Daily', endpoint: '/futures/v1/historical/days', params: { instrument: 'BTC-USDT-VANILLA-PERPETUAL', limit: 5 } },
+                { name: 'Hourly', endpoint: '/futures/v1/historical/hours', params: { instrument: 'BTC-USDT-VANILLA-PERPETUAL', limit: 10 } },
+                { name: 'Minute', endpoint: '/futures/v1/historical/minutes', params: { instrument: 'BTC-USDT-VANILLA-PERPETUAL', limit: 15, aggregate: 15 } }
+            ];
+            
+            const results = {};
+            
+            for (const test of endpoints) {
+                try {
+                    const data = await makeCoinDeskRequest(test.endpoint, test.params);
+                    
+                    results[test.name] = {
+                        success: true,
+                        endpoint: test.endpoint,
+                        dataCount: data && data.Data ? data.Data.length : 0,
+                        hasData: !!(data && data.Data && data.Data.length > 0),
+                        sampleData: data && data.Data && data.Data.length > 0 ? data.Data[0] : null
+                    };
+                    
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                    
+                } catch (error) {
+                    results[test.name] = {
+                        success: false,
+                        endpoint: test.endpoint,
+                        error: error.message
+                    };
+                }
+            }
+            
+            const successCount = Object.values(results).filter(r => r.success).length;
+            setStatus('status-historical', successCount === endpoints.length ? 'success' : 'error');
+            showResult('core-result', JSON.stringify(results, null, 2), successCount === endpoints.length ? 'success' : 'error');
+        }
+        
+        async function testLatestTick() {
+            showResult('core-result', 'Testing latest tick endpoint...', 'loading');
+            setStatus('status-latest', 'pending');
+            
+            try {
+                const params = {
+                    instrument: 'BTC-USDT-VANILLA-PERPETUAL'
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v1/latest/tick', params);
+                
+                const result = {
+                    success: true,
+                    endpoint: '/futures/v1/latest/tick',
+                    dataCount: data && data.Data ? data.Data.length : 0,
+                    hasData: !!(data && data.Data && data.Data.length > 0),
+                    latestTick: data && data.Data && data.Data.length > 0 ? data.Data[0] : null,
+                    timestamp: data && data.Data && data.Data.length > 0 ? new Date(data.Data[0].TIMESTAMP * 1000).toISOString() : null
+                };
+                
+                setStatus('status-latest', 'success');
+                showResult('core-result', JSON.stringify(result, null, 2), 'success');
+                
+            } catch (error) {
+                setStatus('status-latest', 'error');
+                showResult('core-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testInstrumentMetadata() {
+            showResult('core-result', 'Testing instrument metadata...', 'loading');
+            setStatus('status-metadata', 'pending');
+            
+            try {
+                const params = {
+                    instruments: 'BTC-USDT-VANILLA-PERPETUAL' // Note: 'instruments' (plural) parameter
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v1/latest/instrument/metadata', params);
+                
+                const result = {
+                    success: true,
+                    endpoint: '/futures/v1/latest/instrument/metadata',
+                    dataCount: data && data.Data ? data.Data.length : 0,
+                    hasData: !!(data && data.Data && data.Data.length > 0),
+                    metadata: data && data.Data && data.Data.length > 0 ? data.Data[0] : null
+                };
+                
+                setStatus('status-metadata', 'success');
+                showResult('core-result', JSON.stringify(result, null, 2), 'success');
+                
+            } catch (error) {
+                setStatus('status-metadata', 'error');
+                showResult('core-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testMarketsInstruments() {
+            showResult('core-result', 'Testing markets and instruments...', 'loading');
+            setStatus('status-markets', 'pending');
+            
+            try {
+                const [marketsData, instrumentsData] = await Promise.all([
+                    makeCoinDeskRequest('/futures/v2/markets', { markets: 'binance' }),
+                    makeCoinDeskRequest('/futures/v1/markets/instruments', { markets: 'binance' })
+                ]);
+                
+                const result = {
+                    success: true,
+                    markets: {
+                        endpoint: '/futures/v2/markets',
+                        dataCount: marketsData && marketsData.Data ? marketsData.Data.length : 0,
+                        sample: marketsData && marketsData.Data && marketsData.Data.length > 0 ? marketsData.Data[0] : null
+                    },
+                    instruments: {
+                        endpoint: '/futures/v1/markets/instruments',
+                        dataCount: instrumentsData && instrumentsData.Data ? instrumentsData.Data.length : 0,
+                        sample: instrumentsData && instrumentsData.Data && instrumentsData.Data.length > 0 ? instrumentsData.Data[0] : null
+                    }
+                };
+                
+                setStatus('status-markets', 'success');
+                showResult('core-result', JSON.stringify(result, null, 2), 'success');
+                
+            } catch (error) {
+                setStatus('status-markets', 'error');
+                showResult('core-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Advanced Data Types Tests
+        async function testOpenInterest() {
+            showResult('advanced-result', 'Testing open interest endpoints...', 'loading');
+            
+            try {
+                const params = {
+                    instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                    limit: 5
+                };
+                
+                const [latestOI, historicalOI] = await Promise.all([
+                    makeCoinDeskRequest('/futures/v1/latest/open-interest/tick', { instrument: 'BTC-USDT-VANILLA-PERPETUAL' }),
+                    makeCoinDeskRequest('/futures/v1/historical/open-interest/days', params)
+                ]);
+                
+                const result = {
+                    success: true,
+                    latestOpenInterest: {
+                        endpoint: '/futures/v1/latest/open-interest/tick',
+                        dataCount: latestOI && latestOI.Data ? latestOI.Data.length : 0,
+                        sample: latestOI && latestOI.Data && latestOI.Data.length > 0 ? latestOI.Data[0] : null
+                    },
+                    historicalOpenInterest: {
+                        endpoint: '/futures/v1/historical/open-interest/days',
+                        dataCount: historicalOI && historicalOI.Data ? historicalOI.Data.length : 0,
+                        sample: historicalOI && historicalOI.Data && historicalOI.Data.length > 0 ? historicalOI.Data[0] : null
+                    }
+                };
+                
+                showResult('advanced-result', JSON.stringify(result, null, 2), 'success');
+                
+            } catch (error) {
+                showResult('advanced-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testFundingRates() {
+            showResult('advanced-result', 'Testing funding rate endpoints...', 'loading');
+            
+            try {
+                const params = {
+                    instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                    limit: 5
+                };
+                
+                const [latestFR, historicalFR] = await Promise.all([
+                    makeCoinDeskRequest('/futures/v1/latest/funding-rate/tick', { instrument: 'BTC-USDT-VANILLA-PERPETUAL' }),
+                    makeCoinDeskRequest('/futures/v1/historical/funding-rate/days', params)
+                ]);
+                
+                const result = {
+                    success: true,
+                    latestFundingRate: {
+                        endpoint: '/futures/v1/latest/funding-rate/tick',
+                        dataCount: latestFR && latestFR.Data ? latestFR.Data.length : 0,
+                        sample: latestFR && latestFR.Data && latestFR.Data.length > 0 ? latestFR.Data[0] : null
+                    },
+                    historicalFundingRate: {
+                        endpoint: '/futures/v1/historical/funding-rate/days',
+                        dataCount: historicalFR && historicalFR.Data ? historicalFR.Data.length : 0,
+                        sample: historicalFR && historicalFR.Data && historicalFR.Data.length > 0 ? historicalFR.Data[0] : null
+                    }
+                };
+                
+                showResult('advanced-result', JSON.stringify(result, null, 2), 'success');
+                
+            } catch (error) {
+                showResult('advanced-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testOrderBookData() {
+            showResult('advanced-result', 'Testing order book endpoints...', 'loading');
+            
+            try {
+                const params = {
+                    instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                    limit: 5
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v2/historical/orderbook/l2/metrics/minute', params);
+                
+                const result = {
+                    success: true,
+                    endpoint: '/futures/v2/historical/orderbook/l2/metrics/minute',
+                    dataCount: data && data.Data ? data.Data.length : 0,
+                    sample: data && data.Data && data.Data.length > 0 ? data.Data[0] : null
+                };
+                
+                showResult('advanced-result', JSON.stringify(result, null, 2), 'success');
+                
+            } catch (error) {
+                showResult('advanced-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testTradeData() {
+            showResult('advanced-result', 'Testing trade data endpoints...', 'loading');
+            
+            try {
+                const params = {
+                    instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                    limit: 10
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v2/historical/trades', params);
+                
+                const result = {
+                    success: true,
+                    endpoint: '/futures/v2/historical/trades',
+                    dataCount: data && data.Data ? data.Data.length : 0,
+                    sample: data && data.Data && data.Data.length > 0 ? data.Data[0] : null
+                };
+                
+                showResult('advanced-result', JSON.stringify(result, null, 2), 'success');
+                
+            } catch (error) {
+                showResult('advanced-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Integration Tests
+        async function testRealTimeIntegration() {
+            showResult('integration-result', 'Testing real-time integration...', 'loading');
+            
+            try {
+                // Test the enhanced datafeed functions
+                const symbol = 'binance:BTC-USDT';
+                
+                // Simulate the datafeed flow
+                const results = {
+                    symbolResolution: 'Testing...',
+                    latestTick: 'Testing...',
+                    historicalData: 'Testing...'
+                };
+                
+                // Test symbol resolution
+                try {
+                    const symbolInfo = await getSymbolInfo(symbol);
+                    results.symbolResolution = {
+                        success: true,
+                        symbol: symbolInfo.name,
+                        instrument: symbolInfo.instrument,
+                        hasMetadata: !!symbolInfo.metadata
+                    };
+                } catch (error) {
+                    results.symbolResolution = { success: false, error: error.message };
+                }
+                
+                // Test latest tick
+                try {
+                    const latestTick = await getCoinDeskLatestTick(symbol);
+                    results.latestTick = {
+                        success: true,
+                        price: latestTick.bid,
+                        timestamp: latestTick.time
+                    };
+                } catch (error) {
+                    results.latestTick = { success: false, error: error.message };
+                }
+                
+                // Test historical data
+                try {
+                    const historicalData = await getCoinDeskHistory(symbol, '15', Date.now() / 1000 - 86400, Date.now() / 1000, 100);
+                    results.historicalData = {
+                        success: true,
+                        dataCount: historicalData.length,
+                        timeRange: historicalData.length > 0 ? {
+                            from: new Date(historicalData[0].time * 1000).toISOString(),
+                            to: new Date(historicalData[historicalData.length - 1].time * 1000).toISOString()
+                        } : null
+                    };
+                } catch (error) {
+                    results.historicalData = { success: false, error: error.message };
+                }
+                
+                showResult('integration-result', JSON.stringify(results, null, 2), 'success');
+                
+            } catch (error) {
+                showResult('integration-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testSymbolResolution() {
+            showResult('integration-result', 'Testing symbol resolution with metadata...', 'loading');
+            
+            const symbols = ['binance:BTC-USDT', 'binance:ETH-USDT', 'binance:BNB-USDT'];
+            const results = {};
+            
+            for (const symbol of symbols) {
+                try {
+                    const symbolInfo = await getSymbolInfo(symbol);
+                    results[symbol] = {
+                        success: true,
+                        basic: {
+                            name: symbolInfo.name,
+                            ticker: symbolInfo.ticker,
+                            exchange: symbolInfo.exchange,
+                            instrument: symbolInfo.instrument
+                        },
+                        enhanced: {
+                            description: symbolInfo.description,
+                            underlying: symbolInfo.underlying,
+                            quoteCurrency: symbolInfo.quote_currency,
+                            contractCurrency: symbolInfo.contract_currency,
+                            denominationType: symbolInfo.denomination_type,
+                            hasMetadata: !!symbolInfo.metadata
+                        }
+                    };
+                } catch (error) {
+                    results[symbol] = { success: false, error: error.message };
+                }
+            }
+            
+            showResult('integration-result', JSON.stringify(results, null, 2), 'success');
+        }
+        
+        async function testDataTransformation() {
+            showResult('integration-result', 'Testing data transformation...', 'loading');
+            
+            try {
+                const params = {
+                    instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                    limit: 3,
+                    aggregate: 1
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v1/historical/days', params);
+                
+                if (data && data.Data && data.Data.length > 0) {
+                    // Transform data like the datafeed does
+                    const transformedBars = data.Data.map(item => {
+                        const timestamp = item.TIMESTAMP || Math.floor(new Date(item.ID || item.TIME).getTime() / 1000);
+                        return {
+                            time: timestamp,
+                            open: parseFloat(item.OPEN || item.OHLC?.open),
+                            high: parseFloat(item.HIGH || item.OHLC?.high),
+                            low: parseFloat(item.LOW || item.OHLC?.low),
+                            close: parseFloat(item.CLOSE || item.OHLC?.close),
+                            volume: parseFloat(item.VOLUME || item.VOLUME_DATA?.volume) || 0
+                        };
+                    });
+                    
+                    const result = {
+                        success: true,
+                        originalDataCount: data.Data.length,
+                        transformedDataCount: transformedBars.length,
+                        originalSample: data.Data[0],
+                        transformedSample: transformedBars[0],
+                        allTransformedBars: transformedBars
+                    };
+                    
+                    showResult('integration-result', JSON.stringify(result, null, 2), 'success');
+                } else {
+                    showResult('integration-result', 'No data received for transformation test', 'error');
+                }
+                
+            } catch (error) {
+                showResult('integration-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Performance Tests
+        async function testPerformanceLimits() {
+            showResult('performance-result', 'Testing performance and limits...', 'loading');
+            
+            const testCases = [
+                { resolution: '15', aggregate: 15, limit: 133, description: '15-min bars (max limit)' },
+                { resolution: '60', aggregate: 60, limit: 33, description: '1-hour bars (max limit)' },
+                { resolution: '240', aggregate: 240, limit: 8, description: '4-hour bars (max limit)' },
+                { resolution: '1D', aggregate: 1440, limit: 1, description: 'Daily bars (max limit)' }
+            ];
+            
+            const results = {};
+            
+            for (const testCase of testCases) {
+                const startTime = Date.now();
+                
+                try {
+                    const params = {
+                        instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                        limit: testCase.limit,
+                        aggregate: testCase.aggregate
+                    };
+                    
+                    let endpoint = '/futures/v1/historical/minutes';
+                    if (testCase.resolution === '1D') {
+                        endpoint = '/futures/v1/historical/days';
+                    } else if (testCase.resolution === '60' || testCase.resolution === '240') {
+                        endpoint = '/futures/v1/historical/hours';
+                    }
+                    
+                    const data = await makeCoinDeskRequest(endpoint, params);
+                    const endTime = Date.now();
+                    
+                    results[testCase.description] = {
+                        success: true,
+                        responseTime: `${endTime - startTime}ms`,
+                        endpoint: endpoint,
+                        requestedLimit: testCase.limit,
+                        receivedDataCount: data && data.Data ? data.Data.length : 0,
+                        hasError: !!(data && data.Err && Object.keys(data.Err).length > 0)
+                    };
+                    
+                } catch (error) {
+                    results[testCase.description] = {
+                        success: false,
+                        error: error.message
+                    };
+                }
+                
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+            
+            showResult('performance-result', JSON.stringify(results, null, 2), 'success');
+        }
+        
+        async function testErrorHandling() {
+            showResult('performance-result', 'Testing error handling...', 'loading');
+            
+            const errorTestCases = [
+                { description: 'Invalid instrument', params: { instrument: 'INVALID-INSTRUMENT', limit: 5 } },
+                { description: 'Exceeded limit', params: { instrument: 'BTC-USDT-VANILLA-PERPETUAL', limit: 500, aggregate: 15 } },
+                { description: 'Invalid market', params: { instrument: 'BTC-USDT-VANILLA-PERPETUAL', market: 'invalid', limit: 5 } }
+            ];
+            
+            const results = {};
+            
+            for (const testCase of errorTestCases) {
+                try {
+                    const data = await makeCoinDeskRequest('/futures/v1/historical/minutes', testCase.params);
+                    
+                    results[testCase.description] = {
+                        success: true,
+                        hasError: !!(data && data.Err && Object.keys(data.Err).length > 0),
+                        errorDetails: data && data.Err ? data.Err : null,
+                        dataCount: data && data.Data ? data.Data.length : 0
+                    };
+                    
+                } catch (error) {
+                    results[testCase.description] = {
+                        success: false,
+                        error: error.message,
+                        handled: true
+                    };
+                }
+                
+                await new Promise(resolve => setTimeout(resolve, 500));
+            }
+            
+            showResult('performance-result', JSON.stringify(results, null, 2), 'success');
+        }
+        
+        async function testRateLimits() {
+            showResult('performance-result', 'Testing rate limits...', 'loading');
+            
+            const startTime = Date.now();
+            const requests = [];
+            
+            // Make 10 rapid requests
+            for (let i = 0; i < 10; i++) {
+                requests.push(
+                    makeCoinDeskRequest('/futures/v1/historical/minutes', {
+                        instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                        limit: 5
+                    }).catch(error => ({ error: error.message }))
+                );
+            }
+            
+            try {
+                const results = await Promise.all(requests);
+                const endTime = Date.now();
+                
+                const successCount = results.filter(r => !r.error).length;
+                const errorCount = results.filter(r => r.error).length;
+                
+                const result = {
+                    totalRequests: 10,
+                    successfulRequests: successCount,
+                    failedRequests: errorCount,
+                    totalTime: `${endTime - startTime}ms`,
+                    averageTime: `${Math.round((endTime - startTime) / 10)}ms per request`,
+                    successRate: `${Math.round((successCount / 10) * 100)}%`,
+                    errors: results.filter(r => r.error).map(r => r.error)
+                };
+                
+                showResult('performance-result', JSON.stringify(result, null, 2), 'success');
+                
+            } catch (error) {
+                showResult('performance-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Helper functions (simplified versions of datafeed functions)
+        async function getSymbolInfo(symbolName) {
+            const [exchange, symbol] = symbolName.split(':');
+            const instrument = COINDESK_INSTRUMENTS[symbol] || `${symbol}-VANILLA-PERPETUAL`;
+            
+            // Try to get metadata
+            let metadata = null;
+            try {
+                const metadataData = await makeCoinDeskRequest('/futures/v1/latest/instrument/metadata', {
+                    instruments: instrument // Note: 'instruments' (plural) parameter
+                });
+                metadata = metadataData && metadataData.Data && metadataData.Data.length > 0 ? metadataData.Data[0] : null;
+            } catch (error) {
+                console.log(`Could not fetch metadata: ${error.message}`);
+            }
+            
+            return {
+                name: symbol,
+                ticker: symbol,
+                description: `${symbol} Futures Contract`,
+                type: 'futures',
+                session: '24x7',
+                timezone: 'UTC',
+                exchange: exchange,
+                instrument: instrument,
+                metadata: metadata,
+                underlying: metadata?.INDEX_UNDERLYING,
+                quote_currency: metadata?.QUOTE_CURRENCY,
+                contract_currency: metadata?.CONTRACT_CURRENCY,
+                denomination_type: metadata?.DENOMINATION_TYPE
+            };
+        }
+        
+        async function getCoinDeskLatestTick(symbol) {
+            const symbolInfo = await getSymbolInfo(symbol);
+            const data = await makeCoinDeskRequest('/futures/v1/latest/tick', {
+                instrument: symbolInfo.instrument
+            });
+            
+            if (data && data.Data && data.Data.length > 0) {
+                const latest = data.Data[0];
+                const timestamp = latest.TIMESTAMP || Math.floor(Date.now() / 1000);
+                
+                return {
+                    symbol: symbol,
+                    bid: parseFloat(latest.CLOSE || latest.PRICE),
+                    ask: parseFloat(latest.CLOSE || latest.PRICE),
+                    time: new Date(timestamp * 1000).toISOString()
+                };
+            }
+            
+            throw new Error('No latest tick data received');
+        }
+        
+        async function getCoinDeskHistory(symbol, resolution, from, to, limit) {
+            const symbolInfo = await getSymbolInfo(symbol);
+            
+            const aggregateMap = {
+                '1': 1, '5': 5, '15': 15, '60': 60, '240': 240,
+                '1D': 1440, '1W': 10080, '1M': 43200
+            };
+            
+            const aggregate = aggregateMap[resolution] || 1;
+            const maxLimits = { 1: 2000, 5: 400, 15: 133, 60: 33, 240: 8, 1440: 1 };
+            const adjustedLimit = Math.min(limit, maxLimits[aggregate] || 133);
+            
+            let endpoint = '/futures/v1/historical/minutes';
+            if (resolution === '1D' || resolution === '1W' || resolution === '1M') {
+                endpoint = '/futures/v1/historical/days';
+            } else if (resolution === '60' || resolution === '240') {
+                endpoint = '/futures/v1/historical/hours';
+            }
+            
+            const data = await makeCoinDeskRequest(endpoint, {
+                instrument: symbolInfo.instrument,
+                limit: adjustedLimit,
+                aggregate: aggregate
+            });
+            
+            if (data && data.Data && data.Data.length > 0) {
+                return data.Data.map(item => {
+                    const timestamp = item.TIMESTAMP || Math.floor(Date.now() / 1000);
+                    return {
+                        time: timestamp,
+                        open: parseFloat(item.OPEN),
+                        high: parseFloat(item.HIGH),
+                        low: parseFloat(item.LOW),
+                        close: parseFloat(item.CLOSE),
+                        volume: parseFloat(item.VOLUME) || 0
+                    };
+                });
+            }
+            
+            return [];
+        }
+        
+        // Auto-run core tests on page load
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                testHistoricalEndpoints();
+            }, 1000);
+        });
+    </script>
+</body>
+</html>

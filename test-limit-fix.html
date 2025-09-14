@@ -1,0 +1,310 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+    <title>Test CoinDesk Limit Fix</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px; 
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: #f9f9f9;
+        }
+        
+        .result {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+            font-size: 12px;
+        }
+        
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        
+        button { 
+            padding: 10px 20px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            margin: 5px;
+        }
+        button:hover { background: #0056b3; }
+        
+        .limit-info {
+            background: #e3f2fd;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border-left: 4px solid #2196f3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Test CoinDesk Limit Fix</h1>
+        <p>Testing the corrected limit calculations to avoid the "Invalid limit parameter" error.</p>
+        
+        <div class="limit-info">
+            <h3>📊 CoinDesk API Limit Constraints</h3>
+            <p><strong>Problem:</strong> For aggregate 15, maximum limit is 133, but we were requesting 500.</p>
+            <p><strong>Solution:</strong> Dynamic limit calculation based on aggregate value.</p>
+            <ul>
+                <li><strong>Aggregate 1:</strong> Max limit 2000</li>
+                <li><strong>Aggregate 5:</strong> Max limit 400</li>
+                <li><strong>Aggregate 15:</strong> Max limit 133</li>
+                <li><strong>Aggregate 60:</strong> Max limit 33</li>
+                <li><strong>Aggregate 240:</strong> Max limit 8</li>
+            </ul>
+        </div>
+        
+        <div class="test-section">
+            <h3>🔧 Test Limit Calculations</h3>
+            <button onclick="testLimitCalculations()">Test Limit Calculations</button>
+            <div id="limit-result" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>📊 Test Different Aggregates</h3>
+            <button onclick="testDifferentAggregates()">Test Different Aggregates</button>
+            <div id="aggregate-result" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>🎯 Test Actual API Calls</h3>
+            <button onclick="testActualApiCalls()">Test Actual API Calls</button>
+            <div id="api-result" class="result"></div>
+        </div>
+    </div>
+    
+    <script>
+        const COINDESK_CONFIG = {
+            baseUrl: 'https://data-api.coindesk.com',
+            apiKey: 'e459128e835fcf1a73fdd58a89bedabf6efcb788838ebc612a613bb5166f8cc1',
+            defaultMarket: 'binance'
+        };
+        
+        // Same limit calculation logic as in the datafeed
+        function calculateLimit(resolution, aggregate, requestedLimit) {
+            const maxLimitsByAggregate = {
+                1: 2000,     // 1 minute
+                5: 400,      // 5 minutes
+                15: 133,     // 15 minutes
+                30: 66,      // 30 minutes
+                60: 33,      // 1 hour
+                240: 8,      // 4 hours
+                480: 4,      // 8 hours
+                1440: 1,     // 1 day
+                10080: 1,    // 1 week
+                43200: 1     // 1 month
+            };
+            
+            const maxLimit = maxLimitsByAggregate[aggregate] || 133;
+            const adjustedLimit = Math.min(requestedLimit, maxLimit);
+            
+            return {
+                requested: requestedLimit,
+                maxAllowed: maxLimit,
+                adjusted: adjustedLimit,
+                wasAdjusted: adjustedLimit < requestedLimit
+            };
+        }
+        
+        async function makeCoinDeskRequest(endpoint, params = {}) {
+            const url = new URL(`${COINDESK_CONFIG.baseUrl}${endpoint}`);
+            
+            const requestParams = {
+                api_key: COINDESK_CONFIG.apiKey,
+                market: COINDESK_CONFIG.defaultMarket,
+                ...params
+            };
+            
+            url.search = new URLSearchParams(requestParams).toString();
+            
+            const options = {
+                method: 'GET',
+                headers: {
+                    'Content-type': 'application/json; charset=UTF-8'
+                }
+            };
+            
+            console.log(`Making request to: ${url.toString()}`);
+            
+            const response = await fetch(url, options);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            return await response.json();
+        }
+        
+        function showResult(elementId, message, type = 'normal') {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `result ${type}`;
+        }
+        
+        function testLimitCalculations() {
+            showResult('limit-result', 'Testing limit calculations...');
+            
+            const testCases = [
+                { resolution: '1', aggregate: 1, requestedLimit: 500 },
+                { resolution: '5', aggregate: 5, requestedLimit: 500 },
+                { resolution: '15', aggregate: 15, requestedLimit: 500 },
+                { resolution: '60', aggregate: 60, requestedLimit: 500 },
+                { resolution: '240', aggregate: 240, requestedLimit: 500 },
+                { resolution: '1D', aggregate: 1440, requestedLimit: 500 }
+            ];
+            
+            const results = {};
+            
+            testCases.forEach(testCase => {
+                const limitCalc = calculateLimit(testCase.resolution, testCase.aggregate, testCase.requestedLimit);
+                results[`${testCase.resolution} (agg: ${testCase.aggregate})`] = {
+                    ...testCase,
+                    ...limitCalc
+                };
+            });
+            
+            showResult('limit-result', JSON.stringify(results, null, 2), 'success');
+        }
+        
+        async function testDifferentAggregates() {
+            showResult('aggregate-result', 'Testing different aggregates...');
+            
+            const testCases = [
+                { aggregate: 1, limit: 2000, description: '1 minute - should work' },
+                { aggregate: 5, limit: 400, description: '5 minutes - should work' },
+                { aggregate: 15, limit: 133, description: '15 minutes - should work' },
+                { aggregate: 15, limit: 500, description: '15 minutes with 500 limit - should fail' },
+                { aggregate: 60, limit: 33, description: '1 hour - should work' },
+                { aggregate: 60, limit: 100, description: '1 hour with 100 limit - should fail' }
+            ];
+            
+            const results = {};
+            
+            for (const testCase of testCases) {
+                try {
+                    const params = {
+                        instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                        limit: testCase.limit,
+                        aggregate: testCase.aggregate,
+                        fill: 'true',
+                        apply_mapping: 'true'
+                    };
+                    
+                    const data = await makeCoinDeskRequest('/futures/v1/historical/minutes', params);
+                    
+                    results[testCase.description] = {
+                        success: true,
+                        params: params,
+                        dataCount: data && data.Data ? data.Data.length : 0,
+                        hasError: !!(data && data.Err && Object.keys(data.Err).length > 0),
+                        error: data && data.Err ? data.Err : null
+                    };
+                    
+                } catch (error) {
+                    results[testCase.description] = {
+                        success: false,
+                        params: { limit: testCase.limit, aggregate: testCase.aggregate },
+                        error: error.message
+                    };
+                }
+                
+                // Add small delay between requests
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+            
+            showResult('aggregate-result', JSON.stringify(results, null, 2), 'success');
+        }
+        
+        async function testActualApiCalls() {
+            showResult('api-result', 'Testing actual API calls with corrected limits...');
+            
+            const testCases = [
+                { resolution: '15', aggregate: 15, description: '15-minute bars' },
+                { resolution: '60', aggregate: 60, description: '1-hour bars' },
+                { resolution: '240', aggregate: 240, description: '4-hour bars' },
+                { resolution: '1D', aggregate: 1440, description: 'Daily bars' }
+            ];
+            
+            const results = {};
+            
+            for (const testCase of testCases) {
+                try {
+                    const limitCalc = calculateLimit(testCase.resolution, testCase.aggregate, 500);
+                    
+                    const params = {
+                        instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                        limit: limitCalc.adjusted,
+                        aggregate: testCase.aggregate,
+                        fill: 'true',
+                        apply_mapping: 'true'
+                    };
+                    
+                    let endpoint = '/futures/v1/historical/minutes';
+                    if (testCase.resolution === '1D' || testCase.resolution === '1W' || testCase.resolution === '1M') {
+                        endpoint = '/futures/v1/historical/days';
+                    } else if (testCase.resolution === '60' || testCase.resolution === '240') {
+                        endpoint = '/futures/v1/historical/hours';
+                    }
+                    
+                    const data = await makeCoinDeskRequest(endpoint, params);
+                    
+                    results[testCase.description] = {
+                        success: true,
+                        resolution: testCase.resolution,
+                        aggregate: testCase.aggregate,
+                        endpoint: endpoint,
+                        limitCalculation: limitCalc,
+                        params: params,
+                        dataCount: data && data.Data ? data.Data.length : 0,
+                        hasError: !!(data && data.Err && Object.keys(data.Err).length > 0),
+                        error: data && data.Err ? data.Err : null
+                    };
+                    
+                } catch (error) {
+                    results[testCase.description] = {
+                        success: false,
+                        resolution: testCase.resolution,
+                        aggregate: testCase.aggregate,
+                        error: error.message
+                    };
+                }
+                
+                // Add small delay between requests
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+            
+            showResult('api-result', JSON.stringify(results, null, 2), 'success');
+        }
+        
+        // Auto-run first test on page load
+        window.addEventListener('load', () => {
+            setTimeout(testLimitCalculations, 500);
+        });
+    </script>
+</body>
+</html>

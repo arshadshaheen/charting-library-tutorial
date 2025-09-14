@@ -1,0 +1,284 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+    <title>Debug CoinDesk API Response</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px; 
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: #f9f9f9;
+        }
+        
+        .result {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+            font-size: 12px;
+        }
+        
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        
+        button { 
+            padding: 10px 20px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            margin: 5px;
+        }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Debug CoinDesk API Response</h1>
+        <p>This tool will help us understand exactly what the CoinDesk API is returning.</p>
+        
+        <div class="test-section">
+            <h3>🔍 Raw API Response</h3>
+            <button onclick="testRawResponse()">Test Raw Response</button>
+            <div id="raw-result" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>📊 Response Structure Analysis</h3>
+            <button onclick="analyzeResponse()">Analyze Response Structure</button>
+            <div id="analysis-result" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>🛠️ Test Different Parameters</h3>
+            <button onclick="testDifferentParams()">Test Different Parameters</button>
+            <div id="params-result" class="result"></div>
+        </div>
+    </div>
+    
+    <script>
+        const COINDESK_CONFIG = {
+            baseUrl: 'https://data-api.coindesk.com',
+            apiKey: 'e459128e835fcf1a73fdd58a89bedabf6efcb788838ebc612a613bb5166f8cc1',
+            defaultMarket: 'binance'
+        };
+        
+        async function makeCoinDeskRequest(endpoint, params = {}) {
+            const url = new URL(`${COINDESK_CONFIG.baseUrl}${endpoint}`);
+            
+            const requestParams = {
+                api_key: COINDESK_CONFIG.apiKey,
+                market: COINDESK_CONFIG.defaultMarket,
+                ...params
+            };
+            
+            url.search = new URLSearchParams(requestParams).toString();
+            
+            const options = {
+                method: 'GET',
+                headers: {
+                    'Content-type': 'application/json; charset=UTF-8'
+                }
+            };
+            
+            console.log(`Making request to: ${url.toString()}`);
+            
+            const response = await fetch(url, options);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            return await response.json();
+        }
+        
+        function showResult(elementId, message, type = 'normal') {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `result ${type}`;
+        }
+        
+        async function testRawResponse() {
+            showResult('raw-result', 'Testing raw API response...');
+            
+            try {
+                const params = {
+                    instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                    groups: 'ID,MAPPING,OHLC,TRADE,VOLUME',
+                    limit: 5,
+                    aggregate: 15,
+                    fill: 'true',
+                    apply_mapping: 'true'
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v1/historical/minutes', params);
+                
+                const result = {
+                    fullResponse: data,
+                    responseType: typeof data,
+                    responseKeys: Object.keys(data || {}),
+                    hasDataProperty: 'data' in (data || {}),
+                    dataPropertyType: typeof (data && data.data),
+                    dataLength: data && data.data ? data.data.length : 'N/A',
+                    sampleDataItem: data && data.data && data.data.length > 0 ? data.data[0] : null
+                };
+                
+                showResult('raw-result', JSON.stringify(result, null, 2), 'success');
+                
+            } catch (error) {
+                showResult('raw-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function analyzeResponse() {
+            showResult('analysis-result', 'Analyzing response structure...');
+            
+            try {
+                const params = {
+                    instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                    groups: 'ID,MAPPING,OHLC,TRADE,VOLUME',
+                    limit: 1,
+                    aggregate: 15
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v1/historical/minutes', params);
+                
+                let analysis = {
+                    timestamp: new Date().toISOString(),
+                    requestUrl: `${COINDESK_CONFIG.baseUrl}/futures/v1/historical/minutes`,
+                    requestParams: params,
+                    response: {
+                        type: typeof data,
+                        isNull: data === null,
+                        isUndefined: data === undefined,
+                        isArray: Array.isArray(data),
+                        isObject: typeof data === 'object' && data !== null,
+                        keys: data ? Object.keys(data) : [],
+                        stringified: JSON.stringify(data, null, 2)
+                    }
+                };
+                
+                if (data && typeof data === 'object') {
+                    analysis.response.properties = {};
+                    for (const key of Object.keys(data)) {
+                        analysis.response.properties[key] = {
+                            type: typeof data[key],
+                            isArray: Array.isArray(data[key]),
+                            length: data[key] && data[key].length !== undefined ? data[key].length : 'N/A',
+                            sample: data[key] && typeof data[key] === 'object' ? 
+                                (Array.isArray(data[key]) && data[key].length > 0 ? data[key][0] : data[key]) : 
+                                data[key]
+                        };
+                    }
+                }
+                
+                showResult('analysis-result', JSON.stringify(analysis, null, 2), 'success');
+                
+            } catch (error) {
+                showResult('analysis-result', `Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testDifferentParams() {
+            showResult('params-result', 'Testing different parameter combinations...');
+            
+            const testCases = [
+                {
+                    name: 'Minimal params',
+                    params: {
+                        instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                        limit: 1
+                    }
+                },
+                {
+                    name: 'With groups',
+                    params: {
+                        instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                        groups: 'ID,OHLC',
+                        limit: 1
+                    }
+                },
+                {
+                    name: 'With aggregate',
+                    params: {
+                        instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                        groups: 'ID,OHLC',
+                        limit: 1,
+                        aggregate: 15
+                    }
+                },
+                {
+                    name: 'Full params',
+                    params: {
+                        instrument: 'BTC-USDT-VANILLA-PERPETUAL',
+                        groups: 'ID,MAPPING,OHLC,TRADE,VOLUME',
+                        limit: 1,
+                        aggregate: 15,
+                        fill: 'true',
+                        apply_mapping: 'true'
+                    }
+                }
+            ];
+            
+            const results = {};
+            
+            for (const testCase of testCases) {
+                try {
+                    const data = await makeCoinDeskRequest('/futures/v1/historical/minutes', testCase.params);
+                    
+                    results[testCase.name] = {
+                        success: true,
+                        params: testCase.params,
+                        response: {
+                            type: typeof data,
+                            hasData: !!data,
+                            hasDataArray: !!(data && data.data),
+                            dataLength: data && data.data ? data.data.length : 0,
+                            keys: data ? Object.keys(data) : [],
+                            sample: data && data.data && data.data.length > 0 ? data.data[0] : null
+                        }
+                    };
+                    
+                    // Add small delay between requests
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                    
+                } catch (error) {
+                    results[testCase.name] = {
+                        success: false,
+                        params: testCase.params,
+                        error: error.message
+                    };
+                }
+            }
+            
+            showResult('params-result', JSON.stringify(results, null, 2), 'success');
+        }
+        
+        // Auto-run first test on page load
+        window.addEventListener('load', () => {
+            setTimeout(testRawResponse, 500);
+        });
+    </script>
+</body>
+</html>

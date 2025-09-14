@@ -1,0 +1,226 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+    <title>Test CoinDesk Metadata Fix</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px; 
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .result {
+            background: #e9ecef;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+            font-size: 12px;
+        }
+        
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        
+        button { 
+            padding: 12px 24px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            margin: 5px;
+        }
+        button:hover { background: #0056b3; }
+        
+        .fix-info {
+            background: #e3f2fd;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border-left: 4px solid #2196f3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 CoinDesk Metadata Parameter Fix</h1>
+        
+        <div class="fix-info">
+            <h3>🐛 Issue Identified:</h3>
+            <p><strong>Problem:</strong> Instrument metadata endpoint requires parameter name <code>instruments</code> (plural) instead of <code>instrument</code> (singular).</p>
+            <p><strong>Error:</strong> <code>"instruments is a required param. Please make sure you provide a value for it."</code></p>
+            <p><strong>Solution:</strong> Updated parameter name from <code>instrument</code> to <code>instruments</code> in all metadata requests.</p>
+        </div>
+        
+        <h3>Test the Fix:</h3>
+        <button onclick="testMetadataFix()">Test Metadata Fix</button>
+        <button onclick="testMultipleInstruments()">Test Multiple Instruments</button>
+        <button onclick="testOriginalError()">Test Original Error (for comparison)</button>
+        
+        <div id="result" class="result"></div>
+    </div>
+    
+    <script>
+        const COINDESK_CONFIG = {
+            baseUrl: 'https://data-api.coindesk.com',
+            apiKey: 'e459128e835fcf1a73fdd58a89bedabf6efcb788838ebc612a613bb5166f8cc1',
+            defaultMarket: 'binance'
+        };
+        
+        async function makeCoinDeskRequest(endpoint, params = {}) {
+            const url = new URL(`${COINDESK_CONFIG.baseUrl}${endpoint}`);
+            
+            const requestParams = {
+                api_key: COINDESK_CONFIG.apiKey,
+                market: COINDESK_CONFIG.defaultMarket,
+                ...params
+            };
+            
+            url.search = new URLSearchParams(requestParams).toString();
+            
+            const options = {
+                method: 'GET',
+                headers: {
+                    'Content-type': 'application/json; charset=UTF-8'
+                }
+            };
+            
+            console.log(`Making request to: ${url.toString()}`);
+            
+            const response = await fetch(url, options);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            return await response.json();
+        }
+        
+        function showResult(message, type = 'info') {
+            const element = document.getElementById('result');
+            element.textContent = message;
+            element.className = `result ${type}`;
+        }
+        
+        async function testMetadataFix() {
+            showResult('Testing metadata fix with correct parameter name...', 'info');
+            
+            try {
+                // Test with CORRECT parameter name (instruments - plural)
+                const params = {
+                    instruments: 'ETH-USDT-VANILLA-PERPETUAL' // ✅ Correct: 'instruments' (plural)
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v1/latest/instrument/metadata', params);
+                
+                const result = {
+                    success: true,
+                    parameterUsed: 'instruments (plural)',
+                    url: `${COINDESK_CONFIG.baseUrl}/futures/v1/latest/instrument/metadata?${new URLSearchParams({
+                        api_key: COINDESK_CONFIG.apiKey,
+                        market: COINDESK_CONFIG.defaultMarket,
+                        ...params
+                    }).toString()}`,
+                    response: {
+                        hasData: !!data.Data,
+                        dataKeys: data.Data ? Object.keys(data.Data) : [],
+                        hasError: !!(data.Err && Object.keys(data.Err).length > 0),
+                        error: data.Err || null,
+                        metadata: data.Data || null
+                    }
+                };
+                
+                showResult(JSON.stringify(result, null, 2), 'success');
+                
+            } catch (error) {
+                showResult(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testMultipleInstruments() {
+            showResult('Testing metadata with multiple instruments...', 'info');
+            
+            try {
+                // Test with multiple instruments
+                const params = {
+                    instruments: 'BTC-USDT-VANILLA-PERPETUAL,ETH-USDT-VANILLA-PERPETUAL,BNB-USDT-VANILLA-PERPETUAL'
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v1/latest/instrument/metadata', params);
+                
+                const result = {
+                    success: true,
+                    parameterUsed: 'instruments (plural) with multiple values',
+                    requestedInstruments: ['BTC-USDT-VANILLA-PERPETUAL', 'ETH-USDT-VANILLA-PERPETUAL', 'BNB-USDT-VANILLA-PERPETUAL'],
+                    response: {
+                        hasData: !!data.Data,
+                        dataKeys: data.Data ? Object.keys(data.Data) : [],
+                        hasError: !!(data.Err && Object.keys(data.Err).length > 0),
+                        error: data.Err || null,
+                        metadataCount: data.Data ? Object.keys(data.Data).length : 0,
+                        instruments: data.Data ? Object.keys(data.Data) : []
+                    }
+                };
+                
+                showResult(JSON.stringify(result, null, 2), 'success');
+                
+            } catch (error) {
+                showResult(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testOriginalError() {
+            showResult('Testing original error with incorrect parameter name...', 'info');
+            
+            try {
+                // Test with INCORRECT parameter name (instrument - singular) to show the error
+                const params = {
+                    instrument: 'ETH-USDT-VANILLA-PERPETUAL' // ❌ Incorrect: 'instrument' (singular)
+                };
+                
+                const data = await makeCoinDeskRequest('/futures/v1/latest/instrument/metadata', params);
+                
+                const result = {
+                    success: false,
+                    parameterUsed: 'instrument (singular) - INCORRECT',
+                    expectedError: true,
+                    url: `${COINDESK_CONFIG.baseUrl}/futures/v1/latest/instrument/metadata?${new URLSearchParams({
+                        api_key: COINDESK_CONFIG.apiKey,
+                        market: COINDESK_CONFIG.defaultMarket,
+                        ...params
+                    }).toString()}`,
+                    response: {
+                        hasData: !!data.Data,
+                        dataKeys: data.Data ? Object.keys(data.Data) : [],
+                        hasError: !!(data.Err && Object.keys(data.Err).length > 0),
+                        error: data.Err || null,
+                        metadata: data.Data || null
+                    }
+                };
+                
+                showResult(JSON.stringify(result, null, 2), 'error');
+                
+            } catch (error) {
+                showResult(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Auto-run the fix test on page load
+        window.addEventListener('load', () => {
+            setTimeout(testMetadataFix, 1000);
+        });
+    </script>
+</body>
+</html>
